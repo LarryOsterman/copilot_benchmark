@@ -1,0 +1,237 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Benchmark: Setup Environment (Without Memory)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/benchmark-automation.ps1",
+                "-Mode",
+                "without-memory",
+                "-OutputDir",
+                "Q:/benchmark-runs"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Setup Environment (With Memory)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/benchmark-automation.ps1",
+                "-Mode",
+                "with-memory",
+                "-OutputDir",
+                "Q:/benchmark-runs"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Run Full Suite (Both Tests)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/benchmark-automation.ps1",
+                "-Mode",
+                "both",
+                "-OutputDir",
+                "Q:/benchmark-runs"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Execute Prompts (Interactive)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/copilot-cli-runner.ps1",
+                "-PromptsFile",
+                "${workspaceFolder}/.github/instructions/benchmark-execution-script.md",
+                "-OutputDir",
+                "Q:/benchmark-runs",
+                "-DelayBetweenPrompts",
+                "5",
+                "-Mode",
+                "interactive",
+                "-WorkspacePath",
+                "${workspaceFolder}"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Execute Prompts via CLI",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/copilot-cli-runner.ps1",
+                "-PromptsFile",
+                "${workspaceFolder}/.github/instructions/benchmark-execution-script.md",
+                "-OutputDir",
+                "Q:/benchmark-runs",
+                "-DelayBetweenPrompts",
+                "5",
+                "-Mode",
+                "cli",
+                "-WorkspacePath",
+                "${workspaceFolder}",
+                "-AllowAllTools",
+                "-TimeoutSeconds",
+                "300"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Execute Prompts via CLI (Interactive)",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/copilot-cli-runner.ps1",
+                "-PromptsFile",
+                "${workspaceFolder}/.github/instructions/benchmark-execution-script.md",
+                "-OutputDir",
+                "Q:/benchmark-runs",
+                "-DelayBetweenPrompts",
+                "5",
+                "-Mode",
+                "cli",
+                "-WorkspacePath",
+                "${workspaceFolder}",
+                "-Interactive"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Execute Prompts via VS Code",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/copilot-cli-runner.ps1",
+                "-PromptsFile",
+                "${workspaceFolder}/.github/instructions/benchmark-execution-script.md",
+                "-OutputDir",
+                "Q:/benchmark-runs",
+                "-DelayBetweenPrompts",
+                "5",
+                "-Mode",
+                "vscode",
+                "-WorkspacePath",
+                "${workspaceFolder}"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Generate Comparison Report",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "& { $without = Read-Host 'Path to WITHOUT memory directory'; $with = Read-Host 'Path to WITH memory directory'; & '${workspaceFolder}/scripts/generate-report.ps1' -WithoutMemoryDir $without -WithMemoryDir $with }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Clean Old Runs",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "& { $daysOld = Read-Host 'Delete runs older than (days)'; Get-ChildItem 'Q:/benchmark-runs' -Directory | Where-Object { $_.CreationTime -lt (Get-Date).AddDays(-$daysOld) } | Remove-Item -Recurse -Force; Write-Host 'Cleanup complete' -ForegroundColor Green }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: Open Latest Results",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "& { $latest = Get-ChildItem 'Q:/benchmark-runs' -Directory | Sort-Object CreationTime -Descending | Select-Object -First 1; if ($latest) { code $latest.FullName } else { Write-Host 'No benchmark runs found' -ForegroundColor Yellow } }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmark: View Metrics Dashboard",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/scripts/metrics-dashboard.ps1"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
