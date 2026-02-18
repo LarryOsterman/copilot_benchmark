@@ -198,22 +198,38 @@ function Get-OperationSummaryMetrics {
 
     $metrics = @{
         TokensBefore     = 0;  TokensAfter      = 0;  TokensDelta      = 0
-        FileReads        = 0;  GrepSearches     = 0;  SemanticSearches = 0
-        MCPToolCalls     = 0;  UserInteractions = 0;  ViolationsFound  = 0
+        UserInteractions = 0;  ViolationsFound  = 0
+        ToolUsage        = ""  # JSON array of {tool, count, params}
         Notes            = ""
     }
 
     if ($content -match 'Tokens_Before:\s*(\d+)')   { $metrics.TokensBefore     = [int]$Matches[1] }
     if ($content -match 'Tokens_After:\s*(\d+)')    { $metrics.TokensAfter      = [int]$Matches[1] }
     if ($content -match 'Tokens_Delta:\s*(\d+)')    { $metrics.TokensDelta      = [int]$Matches[1] }
-    if ($content -match '[\t ]+read_file:\s*(\d+)') { $metrics.FileReads        = [int]$Matches[1] }
-    if ($content -match '[\t ]+grep_search:\s*(\d+)')    { $metrics.GrepSearches     = [int]$Matches[1] }
-    if ($content -match '[\t ]+semantic_search:\s*(\d+)') { $metrics.SemanticSearches = [int]$Matches[1] }
     if ($content -match 'User_Interactions:\s*(\d+)')     { $metrics.UserInteractions = [int]$Matches[1] }
     if ($content -match 'Violations_Found:\s*(\d+)')      { $metrics.ViolationsFound  = [int]$Matches[1] }
 
-    $mcpMatches = [regex]::Matches($content, '[\t ]+mcp_[a-zA-Z0-9_]+:\s*(\d+)')
-    foreach ($m in $mcpMatches) { $metrics.MCPToolCalls += [int]$m.Groups[1].Value }
+    # Capture tool entries between "Tool_Usage:" and the next top-level field.
+    # Lines look like: "  tool_name (sub): 3; param=value"
+    $toolEntries = [regex]::Matches($content,
+        '^\s+(.+?):\s*(\d+)(?:;\s*(.*))?$',
+        [System.Text.RegularExpressions.RegexOptions]::Multiline)
+    $tools = @()
+    foreach ($m in $toolEntries) {
+        $toolName = $m.Groups[1].Value.Trim()
+        # Skip top-level metric fields that the broad regex might match
+        if ($toolName -in @('Tokens_Before','Tokens_After','Tokens_Delta',
+                            'User_Interactions','Violations_Found')) { continue }
+        $entry = @{
+            tool   = $toolName
+            count  = [int]$m.Groups[2].Value
+            params = if ($m.Groups[3].Success) { $m.Groups[3].Value.Trim() } else { "" }
+        }
+        $tools += $entry
+    }
+    if ($tools.Count -gt 0) {
+        $metrics.ToolUsage = ($tools | ConvertTo-Json -Compress -AsArray)
+    }
 
     return $metrics
 }
@@ -225,11 +241,12 @@ function Parse-CopilotSessionStats {
 
     $stats = @{
         TotalUsageEst      = ""
+        PremiumRequestsEst = ""   # Numeric premium request count
         APITimeSeconds     = ""
         SessionTimeSeconds = ""
         CodeChangesAdded   = ""
         CodeChangesRemoved = ""
-        ModelBreakdown     = ""
+        ModelBreakdown     = ""   # JSON array of structured model entries
     }
 
     if (-not $StderrContent) { return $stats }
@@ -237,18 +254,24 @@ function Parse-CopilotSessionStats {
     # Total usage est:        6 Premium requests
     if ($StderrContent -match 'Total usage est:\s*(.+?)(?:\r?\n|$)') {
         $stats.TotalUsageEst = $Matches[1].Trim()
+        # Extract numeric premium request count
+        if ($stats.TotalUsageEst -match '^(\d+)\s') {
+            $stats.PremiumRequestsEst = [int]$Matches[1]
+        }
     }
 
-    # API time spent:         8s  (may also be "1m30s" or "2m")
-    if ($StderrContent -match 'API time spent:\s*(?:(\d+)m)?(\d+)s') {
+    # API time spent:         8s | 1m 30.5s | 2m | 1m30s
+    if ($StderrContent -match 'API time spent:\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?') {
         $mins = if ($Matches[1]) { [int]$Matches[1] } else { 0 }
-        $stats.APITimeSeconds = $mins * 60 + [int]$Matches[2]
+        $secs = if ($Matches[2]) { [double]$Matches[2] } else { 0 }
+        $stats.APITimeSeconds = [math]::Round($mins * 60 + $secs, 3)
     }
 
-    # Total session time:     16s
-    if ($StderrContent -match 'Total session time:\s*(?:(\d+)m)?(\d+)s') {
+    # Total session time:     16s | 1m 30.5s | 2m | 1m30s
+    if ($StderrContent -match 'Total session time:\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?') {
         $mins = if ($Matches[1]) { [int]$Matches[1] } else { 0 }
-        $stats.SessionTimeSeconds = $mins * 60 + [int]$Matches[2]
+        $secs = if ($Matches[2]) { [double]$Matches[2] } else { 0 }
+        $stats.SessionTimeSeconds = [math]::Round($mins * 60 + $secs, 3)
     }
 
     # Total code changes:     +0 -0
@@ -258,18 +281,23 @@ function Parse-CopilotSessionStats {
     }
 
     # Breakdown by AI model:
-    #  claude-opus-4.6         114.9k in, 75 out, 104.9k cached (Est. 6 Premium requests)
-    #  gpt-5.1                 50k in, 200 out, 30k cached (Est. 2 Premium requests)
+    #  claude-opus-4.6         323.4k in, 6.1k out, 232.8k cached (Est. 3 Premium requests)
     $modelEntries = [regex]::Matches($StderrContent,
-        '^\s+(\S+)\s+(.+?in,.+?out.*?)$', [System.Text.RegularExpressions.RegexOptions]::Multiline)
+        '^\s+(\S+)\s+([\d.]+k?)\s+in,\s*([\d.]+k?)\s+out,?\s*([\d.]+k?)?\s*cached?\s*(?:\(Est\.\s*(\d+)\s*Premium\s*requests?\))?',
+        [System.Text.RegularExpressions.RegexOptions]::Multiline)
     $models = @()
     foreach ($m in $modelEntries) {
-        $name  = $m.Groups[1].Value.Trim()
-        $detail = $m.Groups[2].Value.Trim()
-        $models += "$name=$detail"
+        $entry = @{
+            model          = $m.Groups[1].Value.Trim()
+            tokens_in      = $m.Groups[2].Value.Trim()
+            tokens_out     = $m.Groups[3].Value.Trim()
+            tokens_cached  = if ($m.Groups[4].Success) { $m.Groups[4].Value.Trim() } else { "" }
+            premium_requests = if ($m.Groups[5].Success) { [int]$m.Groups[5].Value } else { $null }
+        }
+        $models += $entry
     }
     if ($models.Count -gt 0) {
-        $stats.ModelBreakdown = $models -join "; "
+        $stats.ModelBreakdown = ($models | ConvertTo-Json -Compress -AsArray)
     }
 
     return $stats
@@ -591,7 +619,7 @@ try {
             StartTime           = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
         } | ConvertTo-Json | Out-File -FilePath $metadataFile -Encoding UTF8
 
-        "Phase,Step,Duration_Seconds,Success,TimedOut,Attempt,Violations_Found,Tokens_Delta,File_Reads,Grep_Searches,Semantic_Searches,MCP_Tool_Calls,Total_Usage_Est,API_Time_Seconds,Session_Time_Seconds,Code_Changes_Added,Code_Changes_Removed,Model_Breakdown" |
+        "Phase,Step,Duration_Seconds,Success,TimedOut,Attempt,Violations_Found,Tokens_Delta,Tool_Usage,Total_Usage_Est,Premium_Requests_Est,API_Time_Seconds,Session_Time_Seconds,Code_Changes_Added,Code_Changes_Removed,Model_Breakdown" |
             Out-File -FilePath $csvFile -Encoding UTF8
 
         $totalSteps = ($phases | ForEach-Object { $_.Steps.Count } | Measure-Object -Sum).Sum
@@ -710,23 +738,22 @@ try {
                 $stepDuration = [math]::Round(((Get-Date) - $stepStart).TotalSeconds, 2)
                 $v  = if ($metrics) { $metrics.ViolationsFound }  else { "" }
                 $td = if ($metrics) { $metrics.TokensDelta }      else { "" }
-                $fr = if ($metrics) { $metrics.FileReads }        else { "" }
-                $gs = if ($metrics) { $metrics.GrepSearches }     else { "" }
-                $ss = if ($metrics) { $metrics.SemanticSearches } else { "" }
-                $mc = if ($metrics) { $metrics.MCPToolCalls }     else { "" }
+                # Quote tool usage JSON since it contains commas and brackets
+                $tu = if ($metrics -and $metrics.ToolUsage) { "`"$($metrics.ToolUsage -replace '"','""')`"" } else { "" }
 
                 # Parse session stats from the Copilot CLI stderr output
                 $sessionStats = Parse-CopilotSessionStats -StderrContent $result.StderrOutput
                 $tue = $sessionStats.TotalUsageEst
+                $pre = $sessionStats.PremiumRequestsEst
                 $ats = $sessionStats.APITimeSeconds
                 $sts = $sessionStats.SessionTimeSeconds
                 $cca = $sessionStats.CodeChangesAdded
                 $ccr = $sessionStats.CodeChangesRemoved
-                # Quote model breakdown since it may contain commas
-                $mbd = "`"$($sessionStats.ModelBreakdown)`""
+                # Quote model breakdown JSON since it contains commas and brackets
+                $mbd = if ($sessionStats.ModelBreakdown) { "`"$($sessionStats.ModelBreakdown -replace '"','""')`"" } else { "" }
 
                 $finalAttempt = if ($stepSuccess) { $attempt } else { $MaxRetriesPerPhase }
-                "$($phase.Number),$($step.Id),$stepDuration,$stepSuccess,$(-not $stepSuccess),$finalAttempt,$v,$td,$fr,$gs,$ss,$mc,$tue,$ats,$sts,$cca,$ccr,$mbd" |
+                "$($phase.Number),$($step.Id),$stepDuration,$stepSuccess,$(-not $stepSuccess),$finalAttempt,$v,$td,$tu,$tue,$pre,$ats,$sts,$cca,$ccr,$mbd" |
                     Out-File -FilePath $csvFile -Append -Encoding UTF8
 
                 if (-not $stepSuccess) {
@@ -780,7 +807,7 @@ try {
             StartTime           = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
         } | ConvertTo-Json | Out-File -FilePath $metadataFile -Encoding UTF8
 
-        "Iteration,Duration_Seconds,Success,TimedOut,CompletionDetected,Violations_Found,Tokens_Delta,File_Reads,Grep_Searches,Semantic_Searches,MCP_Tool_Calls,Total_Usage_Est,API_Time_Seconds,Session_Time_Seconds,Code_Changes_Added,Code_Changes_Removed,Model_Breakdown" |
+        "Iteration,Duration_Seconds,Success,TimedOut,CompletionDetected,Violations_Found,Tokens_Delta,Tool_Usage,Total_Usage_Est,Premium_Requests_Est,API_Time_Seconds,Session_Time_Seconds,Code_Changes_Added,Code_Changes_Removed,Model_Breakdown" |
             Out-File -FilePath $csvFile -Encoding UTF8
 
         Write-Host ""
@@ -857,21 +884,19 @@ try {
             # ── Record metrics CSV row ───────────────────────────────────
             $v  = if ($metrics) { $metrics.ViolationsFound }  else { "" }
             $td = if ($metrics) { $metrics.TokensDelta }      else { "" }
-            $fr = if ($metrics) { $metrics.FileReads }        else { "" }
-            $gs = if ($metrics) { $metrics.GrepSearches }     else { "" }
-            $ss = if ($metrics) { $metrics.SemanticSearches } else { "" }
-            $mc = if ($metrics) { $metrics.MCPToolCalls }     else { "" }
+            $tu = if ($metrics -and $metrics.ToolUsage) { "`"$($metrics.ToolUsage -replace '"','""')`"" } else { "" }
 
             # Parse session stats from the Copilot CLI stderr output
             $sessionStats = Parse-CopilotSessionStats -StderrContent $result.StderrOutput
             $tue = $sessionStats.TotalUsageEst
+            $pre = $sessionStats.PremiumRequestsEst
             $ats = $sessionStats.APITimeSeconds
             $sts = $sessionStats.SessionTimeSeconds
             $cca = $sessionStats.CodeChangesAdded
             $ccr = $sessionStats.CodeChangesRemoved
-            $mbd = "`"$($sessionStats.ModelBreakdown)`""
+            $mbd = if ($sessionStats.ModelBreakdown) { "`"$($sessionStats.ModelBreakdown -replace '"','""')`"" } else { "" }
 
-            "$i,$iterDuration,$($result.Success),$($result.TimedOut),$promiseDetected,$v,$td,$fr,$gs,$ss,$mc,$tue,$ats,$sts,$cca,$ccr,$mbd" |
+            "$i,$iterDuration,$($result.Success),$($result.TimedOut),$promiseDetected,$v,$td,$tu,$tue,$pre,$ats,$sts,$cca,$ccr,$mbd" |
                 Out-File -FilePath $csvFile -Append -Encoding UTF8
 
             # ── Check completion ─────────────────────────────────────────
