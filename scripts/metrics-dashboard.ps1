@@ -113,9 +113,6 @@ function Compare-TwoRuns {
     $tokens1 = ($metrics1 | Measure-Object -Property Tokens_Delta -Sum).Sum
     $tokens2 = ($metrics2 | Measure-Object -Property Tokens_Delta -Sum).Sum
     
-    $fileReads1 = ($metrics1 | Measure-Object -Property File_Reads -Sum).Sum
-    $fileReads2 = ($metrics2 | Measure-Object -Property File_Reads -Sum).Sum
-    
     # Display comparison
     Write-Host "`n========================================" -ForegroundColor Cyan
     Write-Host "Comparison Results" -ForegroundColor Yellow
@@ -133,12 +130,7 @@ function Compare-TwoRuns {
     Write-Host "  Change: $improvement%" -ForegroundColor $(if ($improvement -gt 0) { "Green" } else { "Red" })
     Write-Host ""
     
-    $fileImprovement = [Math]::Round((1 - ($fileReads2 / $fileReads1)) * 100, 2)
-    
-    Write-Host "File Reads:" -ForegroundColor Cyan
-    Write-Host "  Run 1: $fileReads1"
-    Write-Host "  Run 2: $fileReads2"
-    Write-Host "  Change: $fileImprovement%" -ForegroundColor $(if ($fileImprovement -gt 0) { "Green" } else { "Red" })
+    Write-Host "Tool usage details are available per-step in the Tool_Usage column of each CSV." -ForegroundColor Gray
     Write-Host ""
     
     Read-Host "Press Enter to continue"

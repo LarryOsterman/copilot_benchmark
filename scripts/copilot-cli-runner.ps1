@@ -163,12 +163,9 @@ function Get-OperationSummaryMetrics {
         TokensBefore = 0
         TokensAfter = 0
         TokensDelta = 0
-        FileReads = 0
-        GrepSearches = 0
-        SemanticSearches = 0
-        MCPToolCalls = 0
         UserInteractions = 0
         ViolationsFound = 0
+        ToolUsage = ""
         Notes = ""
     }
     
@@ -177,37 +174,17 @@ function Get-OperationSummaryMetrics {
     if ($content -match 'Tokens_After:\s*(\d+)') { $metrics.TokensAfter = [int]$Matches[1] }
     if ($content -match 'Tokens_Delta:\s*(\d+)') { $metrics.TokensDelta = [int]$Matches[1] }
     
-    # Extract tool usage metrics from indented Tool_Usage section
-    if ($content -match '[\t ]+read_file:\s*(\d+)') { $metrics.FileReads = [int]$Matches[1] }
-    if ($content -match '[\t ]+grep_search:\s*(\d+)') { $metrics.GrepSearches = [int]$Matches[1] }
-    if ($content -match '[\t ]+semantic_search:\s*(\d+)') { $metrics.SemanticSearches = [int]$Matches[1] }
-    
-    # Count MCP tool calls
-    $mcpMatches = [regex]::Matches($content, '[\t ]+mcp_[a-zA-Z0-9_]+:\s*(\d+)')
-    $mcpTotal = 0
-    foreach ($match in $mcpMatches) {
-        $mcpTotal += [int]$match.Groups[1].Value
-    }
-    $metrics.MCPToolCalls = $mcpTotal
-    
     # Extract additional metrics
     if ($content -match 'User_Interactions:\s*(\d+)') { $metrics.UserInteractions = [int]$Matches[1] }
     if ($content -match 'Violations_Found:\s*(\d+)') { $metrics.ViolationsFound = [int]$Matches[1] }
     
-    # Store tool details in notes
-    $toolDetails = @()
-    if ($content -match 'Tool_Usage:\s*(.*?)(?:\n\n|\n[A-Z]|\z)') {
-        $toolUsageSection = $Matches[1]
-        $allToolMatches = [regex]::Matches($toolUsageSection, '[\t ]+([a-zA-Z0-9_]+):\s*(\d+)')
-        foreach ($match in $allToolMatches) {
-            $toolName = $match.Groups[1].Value
-            $toolCount = $match.Groups[2].Value
-            if ($toolName -notin @('read_file', 'grep_search', 'semantic_search') -and !$toolName.StartsWith('mcp_')) {
-                $toolDetails += "$toolName`:$toolCount"
-            }
-        }
+    # Capture all tool entries from the Tool_Usage section
+    $toolEntries = [regex]::Matches($content, '^\s+(.+?):\s*(\d+)\s*$', [System.Text.RegularExpressions.RegexOptions]::Multiline)
+    $tools = @()
+    foreach ($m in $toolEntries) {
+        $tools += "$($m.Groups[1].Value.Trim()):$($m.Groups[2].Value)"
     }
-    $metrics.Notes = $toolDetails -join '|'
+    if ($tools.Count -gt 0) { $metrics.ToolUsage = $tools -join "; " }
     
     return $metrics
 }
@@ -733,7 +710,7 @@ function Start-CLIBenchmark {
     Set-Content -Path $resultsFile -Value "" -Encoding UTF8
     
     # Initialize metrics file (includes compliance verification columns)
-    $csvHeader = "Prompt_Number,Phase,Step,Duration_Seconds,Success,Mode,SessionFile,Violations_Found,Tokens_Delta,File_Reads,Grep_Searches,Semantic_Searches,MCP_Tool_Calls,Verification_Duration"
+    $csvHeader = "Prompt_Number,Phase,Step,Duration_Seconds,Success,Mode,SessionFile,Violations_Found,Tokens_Delta,Tool_Usage,Verification_Duration"
     Set-Content -Path $metricsFile -Value $csvHeader
     
     $totalPrompts = $Prompts.Count
@@ -805,12 +782,9 @@ function Start-CLIBenchmark {
         # Build CSV line with compliance metrics
         $violationsFound = if ($metrics) { $metrics.ViolationsFound } else { "" }
         $tokensDelta = if ($metrics) { $metrics.TokensDelta } else { "" }
-        $fileReads = if ($metrics) { $metrics.FileReads } else { "" }
-        $grepSearches = if ($metrics) { $metrics.GrepSearches } else { "" }
-        $semanticSearches = if ($metrics) { $metrics.SemanticSearches } else { "" }
-        $mcpToolCalls = if ($metrics) { $metrics.MCPToolCalls } else { "" }
+        $toolUsage = if ($metrics -and $metrics.ToolUsage) { "`"$($metrics.ToolUsage)`"" } else { "" }
         
-        $csvLine = "$($prompt.Number),$($prompt.Phase),$($prompt.Step),$($result.Duration),$($result.Success),$mode,`"$sessionFile`",$violationsFound,$tokensDelta,$fileReads,$grepSearches,$semanticSearches,$mcpToolCalls,$verificationDuration"
+        $csvLine = "$($prompt.Number),$($prompt.Phase),$($prompt.Step),$($result.Duration),$($result.Success),$mode,`"$sessionFile`",$violationsFound,$tokensDelta,$toolUsage,$verificationDuration"
         Add-Content -Path $metricsFile -Value $csvLine
         
         # Delay between prompts (skip in non-interactive mode if prompt failed)

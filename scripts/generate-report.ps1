@@ -35,11 +35,7 @@ function Calculate-Totals {
     
     return @{
         Tokens = ($Metrics | Measure-Object -Property Tokens_Delta -Sum).Sum
-        FileReads = ($Metrics | Measure-Object -Property File_Reads -Sum).Sum
-        GrepSearches = ($Metrics | Measure-Object -Property Grep_Searches -Sum).Sum
-        SemanticSearches = ($Metrics | Measure-Object -Property Semantic_Searches -Sum).Sum
-        MCPCalls = ($Metrics | Measure-Object -Property MCP_Tool_Calls -Sum).Sum
-        Interactions = ($Metrics | Measure-Object -Property User_Interactions -Sum).Sum
+        Interactions = ($Metrics | Where-Object { $_.User_Interactions } | Measure-Object -Property User_Interactions -Sum).Sum
     }
 }
 
@@ -63,15 +59,12 @@ $totalsWith = Calculate-Totals -Metrics $metricsWith
 # Calculate improvements
 $improvements = @{
     Tokens = Calculate-Improvement -Without $totalsWithout.Tokens -With $totalsWith.Tokens
-    FileReads = Calculate-Improvement -Without $totalsWithout.FileReads -With $totalsWith.FileReads
-    GrepSearches = Calculate-Improvement -Without $totalsWithout.GrepSearches -With $totalsWith.GrepSearches
-    SemanticSearches = Calculate-Improvement -Without $totalsWithout.SemanticSearches -With $totalsWith.SemanticSearches
-    MCPCalls = Calculate-Improvement -Without $totalsWithout.MCPCalls -With $totalsWith.MCPCalls
     Interactions = Calculate-Improvement -Without $totalsWithout.Interactions -With $totalsWith.Interactions
 }
 
-# Calculate per-phase metrics
-$phases = @("Phase1", "Phase2", "Phase3", "Phase4", "Phase5", "Phase6")
+# Calculate per-phase metrics (dynamically from CSV data)
+$phases = @($metricsWithout | ForEach-Object { $_.Phase }) + @($metricsWith | ForEach-Object { $_.Phase }) |
+    Select-Object -Unique | Sort-Object
 $phaseComparisons = @()
 
 foreach ($phase in $phases) {
@@ -102,10 +95,9 @@ The Copilot Memory Tool benchmark was conducted on $(Get-Date -Format "MMMM dd, 
 ### Key Findings
 
 - **Token Reduction:** $($improvements.Tokens)%
-- **File Reads Reduction:** $($improvements.FileReads)%
-- **Searches Reduction:** $(Calculate-Improvement -Without ($totalsWithout.GrepSearches + $totalsWithout.SemanticSearches) -With ($totalsWith.GrepSearches + $totalsWith.SemanticSearches))%
-- **MCP Tool Calls Change:** $($improvements.MCPCalls)%
 - **User Interactions Reduction:** $($improvements.Interactions)%
+
+> Tool usage details are available per-step in the ``Tool_Usage`` column of each CSV.
 
 ### Quality & Deployment Metrics
 
@@ -147,14 +139,9 @@ foreach ($phaseComp in $phaseComparisons) {
 
 $report += @"
 
-### Tool Usage Comparison
+### Tool Usage
 
-| Tool Type | Without Memory | With Memory | Reduction |
-|-----------|----------------|-------------|-----------|
-| File Reads | $($totalsWithout.FileReads) | $($totalsWith.FileReads) | $($improvements.FileReads)% |
-| Grep Searches | $($totalsWithout.GrepSearches) | $($totalsWith.GrepSearches) | $($improvements.GrepSearches)% |
-| Semantic Searches | $($totalsWithout.SemanticSearches) | $($totalsWith.SemanticSearches) | $($improvements.SemanticSearches)% |
-| MCP Tool Calls | $($totalsWithout.MCPCalls) | $($totalsWith.MCPCalls) | $($improvements.MCPCalls)% |
+Tool usage is captured per-step in the ``Tool_Usage`` column of the CSV files. Each entry lists all tools invoked and their call counts for that step.
 
 ### User Interaction Comparison
 
@@ -252,8 +239,7 @@ Write-Host "========================================" -ForegroundColor Green
 Write-Host "`nReport saved to: $OutputPath" -ForegroundColor Yellow
 Write-Host "`nKey Findings:" -ForegroundColor Cyan
 Write-Host "  Token Reduction: $($improvements.Tokens)%" -ForegroundColor White
-Write-Host "  File Reads Reduction: $($improvements.FileReads)%" -ForegroundColor White
-Write-Host "  Searches Reduction: $(Calculate-Improvement -Without ($totalsWithout.GrepSearches + $totalsWithout.SemanticSearches) -With ($totalsWith.GrepSearches + $totalsWith.SemanticSearches))%" -ForegroundColor White
+Write-Host "  User Interactions Reduction: $($improvements.Interactions)%" -ForegroundColor White
 Write-Host ""
 
 # Open report
