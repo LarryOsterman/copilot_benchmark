@@ -204,7 +204,7 @@ Include OpenTelemetry tracing for all operations.
 
 ```
 
-#### Step 2.2: Deploy Backend Application
+#### Step 2.2: Create IAC Templates for deployment
 
 **Your Prompt:**
 
@@ -219,7 +219,7 @@ Resources needed:
 - Managed identities for all connections
 
 Requirements:
-- Choose the most appropriate IaC tool (Bicep, Terraform, etc.)
+- Choose the most appropriate IaC tool
 - All resource names must include "larryo"
 - Resources in single resource group
 - Tenant ID: faa080af-c1d8-40ad-9cce-e1a450ca5b57
@@ -246,7 +246,7 @@ Create the necessary template files.
 Set up deployment tooling for the application:
 
 Requirements:
-- Choose the most appropriate Azure deployment tool (azd, Azure CLI, etc.)
+- Choose the most appropriate Azure deployment tool
 - Create necessary configuration files for deployment
 - Configure environment variables
 - Set up resource naming conventions
@@ -305,17 +305,16 @@ Deployment steps:
 
 ---
 
-#### Step 3.2: Verify Deployed Resources
+#### Step 3.2: Verify Deployed Backend Resources
 
 **Your Prompt:**
 
 ```text
-Verify all Azure resources were created successfully.
+Verify all backend Azure resources were created successfully.
 
 Check:
 - Database/storage service is accessible
 - Backend service is running
-- Frontend is accessible
 - Secret management has correct permissions
 - Application Insights is receiving data
 - All managed identities are configured
@@ -387,9 +386,7 @@ Do not proceed until you can report "PASS" for every verification item.
 
 ---
 
-#### Step 3.4: Implement comprehensive API tests
-
-#### Step 7.1: Create API Tests
+#### Step 3.4: Create API Tests
 
 **Your Prompt:**
 
@@ -586,49 +583,38 @@ Use the authentication context from Step 4.2.
 
 ### Phase 5: Infrastructure & Deployment
 
-#### Step 5.1: Create Infrastructure as Code
+#### Step 5.1: Add Frontend Hosting to Infrastructure
 
 **Your Prompt:**
 
 ```text
-Create infrastructure as code templates for deploying the application to Azure:
+Update the existing infrastructure as code templates to add frontend hosting:
 
-Resources needed:
-- Database/storage solution (based on your earlier choice)
-- Backend compute service (based on your earlier choice)
-- Frontend hosting service (based on your earlier choice)
-- Secret management service
-- Application monitoring/insights
-- Managed identities for all connections
+New resource needed:
+- Frontend hosting service (based on your earlier choice for the frontend)
 
 Requirements:
-- Choose the most appropriate IaC tool (Bicep, Terraform, etc.)
-- All resource names must include "larryo"
-- Resources in single resource group
-- Tenant ID: faa080af-c1d8-40ad-9cce-e1a450ca5b57
-- Configure for auto-deletion after 72 hours
-- Follow best practices for your chosen IaC tool
-
-Update the necessary template files.
+- Add to the existing IaC templates created in Step 2.2
+- Follow the same naming conventions (include "larryo")
+- Same resource group, tenant ID, and 72-hour auto-deletion tags
+- Configure managed identity for frontend-to-backend communication
+- Ensure frontend can reach the backend API
 
 ```
 
-#### Step 5.2: Configure Deployment Tooling
+#### Step 5.2: Update Deployment Tooling for Frontend
 
 **Your Prompt:**
 
 ```text
-Set up deployment tooling for the application:
+Update the existing deployment tooling configuration to include the frontend application:
 
 Requirements:
-- Choose the most appropriate Azure deployment tool (azd, Azure CLI, etc.)
-- Create necessary configuration files for deployment
-- Configure environment variables
-- Set up resource naming conventions
-- Configure 72-hour auto-deletion tags
+- Add frontend deployment steps to the existing deployment configuration from Step 2.3
+- Configure frontend environment variables (e.g., backend API URL)
+- Ensure the deployment process deploys both backend and frontend
 
-Use the infrastructure templates created in the previous step.
-Ensure the deployment process is streamlined and repeatable.
+Use the updated infrastructure templates from the previous step.
 
 ```
 
@@ -679,21 +665,19 @@ Deployment steps:
 
 ---
 
-#### Step 6.2: Verify Deployed Resources
+#### Step 6.2: Verify Frontend Deployment
 
 **Your Prompt:**
 
 ```text
-Verify all Azure resources were created successfully.
+Verify the frontend deployment was successful.
 
 Check:
-- Database/storage service is accessible
-- Backend service is running
-- Frontend is accessible
-- Secret management has correct permissions
-- Application Insights is receiving data
-- All managed identities are configured
+- Frontend hosting service is running and accessible
+- Frontend can reach the backend API
+- Frontend managed identity is configured (if applicable)
 
+Backend resources were already verified in Step 3.2 — do not re-verify them.
 Use Azure CLI or Azure portal to verify.
 Report the status of each resource.
 
@@ -860,38 +844,19 @@ IMPORTANT: Ensure all tests pass before considering deployment complete.
 **Your Prompt:**
 
 ```text
-Perform final validation of the deployed application.
+Perform a final end-to-end integration validation of the deployed application.
 
-Verify:
+Focus on cross-component integration not already verified in Steps 3.3 and 6.3:
 
-1. User registration creates accounts successfully
-2. First registered user has admin role
-3. User login returns valid auth token with role claim
-4. User profile page displays correct information including role
-5. All CRUD operations work end-to-end
-6. Frontend UI is functional
-7. Data persists correctly in the data storage
-8. No console errors in browser
-9. No exceptions in Application Insights
-10. Performance is acceptable (< 2s response time)
-
-CRITICAL Category Verification:
-11. GET /api/categories returns at least 5 pre-seeded categories
-12. Post creation form shows category dropdown with seeded categories
-13. Admin user can access category management page
-14. Admin user can create new categories
-15. Non-admin users are redirected from admin pages
-
-CRITICAL Authentication Verification:
-16. Posts CANNOT be created without a logged-in user
-17. Comments CANNOT be added without a logged-in user
-18. Likes CANNOT be recorded without a logged-in user
-19. Post creation page redirects to login for unauthenticated users
-20. Navigation shows Login/Register for guests, username/Logout for authenticated users
-21. Navigation shows Admin link only for admin users
+1. Full user journey: Register → Login → Create Post → Add Comment → Like Post → View Profile (post count updated)
+2. Data persistence: Data created via frontend persists and is retrievable after page refresh
+3. No console errors in browser during the full user journey
+4. No exceptions in Application Insights across all components
+5. Performance is acceptable (< 2s response time for all operations)
+6. OpenTelemetry traces show connected frontend-to-backend-to-database spans
 
 Provide a final status report.
-If any issues remain (especially category seed or auth issues), continue fixing until perfect.
+If any issues remain, continue fixing until perfect.
 
 ```
 

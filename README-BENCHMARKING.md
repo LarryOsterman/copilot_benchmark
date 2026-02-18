@@ -158,6 +158,50 @@ Interactive dashboard for viewing and comparing benchmark results.
 .\scripts\metrics-dashboard.ps1
 ```
 
+### 5. clear-copilot-memory.ps1
+
+Clears GitHub Copilot's memory feature to ensure clean state for benchmarking.
+
+**Parameters:**
+
+- `-Confirm` - Skip confirmation prompt
+- `-Verbose` - Enable detailed logging
+- `-WhatIf` - Preview what would be cleared without making changes
+
+**Features:**
+
+- ✅ Clears memory via Copilot CLI (if available)  
+- ✅ Clears memory via VS Code commands
+- ✅ Clears memory via GitHub CLI
+- ✅ Removes local memory/cache files
+- ✅ Safe execution with confirmation prompts
+- ✅ Preview mode to see what would be cleared
+
+**Example:**
+
+```powershell
+# Preview what would be cleared
+.\scripts\clear-copilot-memory.ps1 -WhatIf
+
+# Clear with verbose logging
+.\scripts\clear-copilot-memory.ps1 -Verbose
+
+# Clear without confirmation prompt
+.\scripts\clear-copilot-memory.ps1 -Confirm
+```
+
+**VS Code Tasks:**
+
+- `Copilot: Clear Memory (Preview)` - Shows what would be cleared
+- `Copilot: Clear Memory` - Actually clears the memory
+
+**Use Cases:**
+
+- Ensure clean state before "without memory" benchmarks
+- Reset memory between test runs for consistent results
+- Troubleshoot memory-related issues
+- Prepare environment for controlled testing
+
 ## 📊 Understanding the Metrics
 
 ### Collected Metrics

@@ -85,6 +85,16 @@ function Initialize-TestEnvironment {
     # Change to test directory
     Set-Location $TestDir
     
+    # Copy copilot-instructions.md into the cloned repo so GitHub Copilot picks it up
+    $instructionsSrc = Join-Path $PSScriptRoot "..\.github\instructions\copilot-instructions.md"
+    $instructionsDst = Join-Path $TestDir ".github" "copilot-instructions.md"
+    $ghDir = Join-Path $TestDir ".github"
+    if (-not (Test-Path $ghDir)) {
+        New-Item -ItemType Directory -Path $ghDir -Force | Out-Null
+    }
+    Copy-Item -Path $instructionsSrc -Destination $instructionsDst -Force
+    Write-BenchmarkLog "Copied copilot-instructions.md to $instructionsDst" "INFO"
+    
     # Initialize metrics file (paths already set in Start-Benchmark)
     $csvHeader = "Phase,Step,Description,Tokens_Before,Tokens_After,Tokens_Delta,File_Reads,Grep_Searches,Semantic_Searches,MCP_Tool_Calls,User_Interactions,Violations_Found,Notes"
     Set-Content -Path $global:metricsFile -Value $csvHeader

@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "Azure MCP Server": {
+      "type": "copilot",
+      "name": "azure-mcp-server"
+    }
+  }
+}

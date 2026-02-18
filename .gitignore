@@ -1,3 +1,10 @@
 # OS files
 Thumbs.db
 .DS_Store
+
+# Python
+.venv/
+__pycache__/
+
+# Playwright saved auth state (contains session cookies — never commit)
+scripts/.playwright-auth/

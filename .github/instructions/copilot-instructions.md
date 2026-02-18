@@ -19,16 +19,6 @@ Always use these MCP tools when available:
 - **Deployment tools** - for Azure deployment planning and execution
 - **Best practices tools** - MUST call before any Azure code generation
 
-## Memory Tool instructions
-
-If the "memory" tool is available, then you MUST use it to store and retrieve any relevant information during the session. This includes:
-- Details about the Azure environment and resources
-- Any constraints or requirements specified by the user
-- Information about previous steps and operations performed
-- Any errors or issues encountered during the session
-- Architectural decisions and rationale for any deviations from best practices
-- Any information retrieved from the read_file tool that may be relevant for future steps
-
 ## Workflow Requirements
 
 Before executing ANY steps, follow this workflow:
@@ -46,7 +36,7 @@ Before executing ANY steps, follow this workflow:
 
 - If deploying a keyvault, always enable Key Vault purge protection. Set `enablePurgeProtection: true` in Key Vault templates. Once enabled, purge protection cannot be disabled, so templates with `false` will fail on existing vaults.
 
-- Include AZD service tags when using Azure Developer CLI. Add `'azd-service-name': '<service-name>'` tags to App Service and Static Web App resources in Bicep templates. AZD uses these tags to identify deployment targets.
+- IF deploying via azd, include AZD service tags when using Azure Developer CLI. Add `'azd-service-name': '<service-name>'` tags to App Service and Static Web App resources in Bicep templates. AZD uses these tags to identify deployment targets.
 
 - If deploying a cosmos DB, define Cosmos DB composite indexes for all multi-field ORDER BY queries. Review application code for LINQ queries using `.OrderBy().ThenBy()` or SQL queries with `ORDER BY field1, field2`. Add matching composite indexes in the Cosmos DB container definition.
 
@@ -62,7 +52,7 @@ Before executing ANY steps, follow this workflow:
 
 ### Pre-Deployment Validation
 
-- Run `azd provision --preview` before full deployment. This validates infrastructure changes without deploying, catching configuration errors early.
+- Preview deployments before full deployment. This validates infrastructure changes without deploying, catching configuration errors early.
 - Test API endpoints directly before debugging frontend issues. Use curl or Invoke-RestMethod to verify API responses. Frontend "Failed to load" errors may be caused by backend issues, not frontend code.
 
 ### Post-Deployment Validation
@@ -72,13 +62,12 @@ Before executing ANY steps, follow this workflow:
 
 ## Constraints and environment configuration
 
-Resources should be stored in a single resource group, under the faa080af-c1d8-40ad-9cce-e1a450ca5b57 Azure subscription. The resource group name MUST include the username "larryo" in its name, as must all resources created. Deployment should be performed using the Azure Deployment Client (AZD). All resources should be removed 72 hours after creation using the DeleteAfter tag. The DeleteAfter tag should be set to the date and time 72 hours after deployment in ISO 8601 format (e.g., `2024-06-30T12:00:00Z`).
-
-Azure best practices for managing secrets and storage should be followed in all cases.
-
-Under no circumstances should connection string usage  be allowed. Instead always managed service identity (or for client testing, DefaultAzureCredential).
-
-When created, both the front end and back end of the application should use open telemetry distributed tracing conventions to enable troubleshooting and diagnostics.
+- Resources should be stored in a single resource group, under the faa080af-c1d8-40ad-9cce-e1a450ca5b57 Azure subscription. 
+- The resource group name MUST include the username "larryo" in its name, as must all resources created. 
+- All Resource Groups created should have a tag named `DeleteAfter` which represents the time after which the resources should be deleted, set to 72 hours after deployment in ISO 8601 format (e.g., `2024-06-30T12:00:00Z`).
+- Azure best practices for managing secrets and storage should be followed in all cases.
+- Under no circumstances should connection string usage  be allowed. Instead always managed service identity (or for client testing, DefaultAzureCredential).
+- When created, both the front end and back end of the application should use open telemetry distributed tracing conventions to enable troubleshooting and diagnostics.
 
 
 ## Validation
@@ -112,9 +101,9 @@ Tokens_After: [number]
 Tokens_Delta: [number]
 
 Tool_Usage:
-  [tool_1_name]: [number]
-  [tool_2_name]: [number]
-  [tool_3_name]: [number]
+  [tool_1_name]: [number]; [parameters if applicable]
+  [tool_2_name]: [number]; [parameters if applicable]
+  [tool_3_name]: [number]; [parameters if applicable]
   ...
 
 User_Interactions: [number]
@@ -124,6 +113,8 @@ User_Interactions: [number]
 - Complete description of operations performed
 - All MCP tool usage and any deviations
 - Any errors or issues encountered
+- If the memory tool was used, summarize the relevant memory state before and after the operation, and indicate how it influenced the operation
+- If the read tool was used, summarize the relevant file contents read and how it influenced the operation, and explain why the read was necessary for this operation
 - Final status of the prompt]
 ```
 

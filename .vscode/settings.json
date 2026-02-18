@@ -7,5 +7,9 @@
     "LASTEXITCODE",
     "LINQ",
     "pwsh"
-  ]
+  ],
+  "chat.tools.terminal.autoApprove": {
+    "Get-Command": true,
+    "&": true
+  }
 }
